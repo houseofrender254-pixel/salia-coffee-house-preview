@@ -1,7 +1,5 @@
-# SALIA Coffee House visual preview
+# SALIA Coffee House
 
-Website: https://houseofrender254-pixel.github.io/salia-coffee-house-preview/
+[Live website](https://salia-coffee-house.vercel.app/) · [Admin dashboard](https://salia-coffee-house.vercel.app/admin) · [Blog](https://salia-coffee-house.vercel.app/blog)
 
-Blog: https://houseofrender254-pixel.github.io/salia-coffee-house-preview/blog/
-
-Static storefront and blog demonstration. Admin saving, payments, and enquiry delivery are unavailable. This repository contains frontend files and public imagery only.
+GitHub Pages now forwards visitors to the independent Vercel website. Admin changes are stored privately and published there immediately. The backend source remains in the private salia-coffee-house repository. No ChatGPT account is needed.

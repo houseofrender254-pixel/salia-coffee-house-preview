@@ -1,0 +1,33 @@
+{
+  "id": "/eileen/",
+  "name": "Eileen · SALIA COFFEE HOUSE LTD",
+  "short_name": "Eileen · SALIA",
+  "description": "Eileen Mbugua’s digital business card. Open, show your QR and share your contact in one place.",
+  "lang": "en",
+  "start_url": "/eileen/card/",
+  "scope": "/eileen/",
+  "display": "standalone",
+  "background_color": "#fefefe",
+  "theme_color": "#fefefe",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "assets/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

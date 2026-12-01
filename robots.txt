@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://houseofrender254-pixel.github.io/salia-coffee-house-preview/sitemap.xml

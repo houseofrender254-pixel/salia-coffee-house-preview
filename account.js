@@ -10,7 +10,8 @@
  *   exports  accountPage, performAccountAction, profileForm, profileValues
  *   markup   .account-page, #account-content, #account-status,
  *            .account-tabs [data-auth] [data-method], #account-form,
- *            #link-form, #code-form, #reset-form, #profile-form
+ *            #link-form, #code-form, #code-redeem-form, #reset-request-form,
+ *            #reset-form, #profile-form
  *   events   listens for `salia:render`
  */
 import * as auth from './auth-client.js';
@@ -24,6 +25,10 @@ const state = {
   reset: false,
   /** The reset token from the address bar, when the page was opened from one. */
   resetToken: '',
+  /** A sign-in code has been emailed, so the page is waiting for it to be typed. */
+  codeSent: false,
+  /** The address the sign-in code was sent to. */
+  codeEmail: '',
   user: null,
   profile: null,
   loyalty: null,
@@ -138,6 +143,7 @@ export async function performAccountAction(action, values, api = auth) {
 function heading() {
   if (state.user) return 'Your account.';
   if (state.resetToken) return 'Choose a new password.';
+  if (state.codeSent) return 'Enter your code.';
   if (state.reset) return 'Reset your password.';
   if (state.mode === 'signup') return 'Create your account.';
   return 'Log in to your account.';
@@ -228,6 +234,18 @@ function signedOutMarkup() {
       <button class="button" type="submit">Choose this password</button>
     </form>
     <p class="small"><a href="${link('/pages/privacy')}">Privacy policy</a></p>`;
+  }
+
+  // A code is on its way: all that is left is to type it in.
+  if (state.codeSent) {
+    return `<form id="code-redeem-form">
+      <p>We emailed a six-digit code to <strong>${escapeHtml(state.codeEmail)}</strong>.</p>
+      <input type="hidden" name="email" value="${escapeHtml(state.codeEmail)}">
+      <label>Sign-in code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+      <button class="button" type="submit">Sign in</button>
+    </form>
+    <p class="small"><button class="text-link" type="button" data-auth="code-again">Email me another code</button></p>
+    <p class="small"><button class="text-link" type="button" data-auth="login">Back to signing in</button></p>`;
   }
 
   // The customer asked to reset their password.
@@ -357,12 +375,22 @@ async function run(action, values) {
       forget();
       state.user = null;
       state.mode = 'login';
+      state.codeSent = false;
+      fill();
+      setStatus(message);
+      return;
+    }
+    if (action === 'code') {
+      // Nothing has changed in the session yet: the code still has to be typed in.
+      state.codeEmail = values.email;
+      state.codeSent = true;
       fill();
       setStatus(message);
       return;
     }
     // The session may have just changed — ask again, and let the account
     // hand over whatever it holds.
+    state.codeSent = false;
     forget();
     await reconcile();
     await render();
@@ -391,6 +419,7 @@ if (typeof document !== 'undefined') {
     const method = trigger.dataset.method;
     if (method) {
       state.method = method;
+      state.codeSent = false;
       setStatus('');
       fill();
       return;
@@ -403,8 +432,16 @@ if (typeof document !== 'undefined') {
       await run('logout', {});
       return;
     }
+    if (action === 'code-again') {
+      state.method = 'code';
+      state.codeSent = false;
+      setStatus('');
+      fill();
+      return;
+    }
     if (action === 'reset') {
       state.reset = true;
+      state.codeSent = false;
       setStatus('');
       fill();
       return;
@@ -412,6 +449,7 @@ if (typeof document !== 'undefined') {
     if (action === 'login' || action === 'signup') {
       state.mode = action;
       state.reset = false;
+      state.codeSent = false;
       setStatus('');
       fill();
     }
@@ -419,7 +457,7 @@ if (typeof document !== 'undefined') {
 
   document.addEventListener('submit', async event => {
     const form = event.target;
-    if (!['account-form', 'profile-form', 'link-form', 'code-form', 'reset-form', 'reset-request-form'].includes(form.id)) {
+    if (!['account-form', 'profile-form', 'link-form', 'code-form', 'code-redeem-form', 'reset-form', 'reset-request-form'].includes(form.id)) {
       return;
     }
     event.preventDefault();
@@ -446,6 +484,11 @@ if (typeof document !== 'undefined') {
 
     if (form.id === 'code-form') {
       await run('code', values);
+      return;
+    }
+
+    if (form.id === 'code-redeem-form') {
+      await run('code-redeem', values);
       return;
     }
 

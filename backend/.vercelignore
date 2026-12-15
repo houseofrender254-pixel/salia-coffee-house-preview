@@ -4,5 +4,6 @@ coverage
 tests
 .env
 .env.local
+.env.vercel
 *.log
 docs

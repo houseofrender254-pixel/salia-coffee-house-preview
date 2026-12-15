@@ -3,13 +3,14 @@
   "framework": null,
   "buildCommand": "npx prisma generate",
   "installCommand": "npm ci",
-  "builds": [
-    {"src": "api/index.ts", "use": "@vercel/node"}
-  ],
+  "outputDirectory": "public",
   "functions": {
     "api/index.ts": {
       "maxDuration": 30,
       "includeFiles": "node_modules/.prisma/client/**"
     }
-  }
+  },
+  "rewrites": [
+    {"source": "/api/:path*", "destination": "/api"}
+  ]
 }

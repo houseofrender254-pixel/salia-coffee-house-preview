@@ -1,0 +1,20 @@
+# Backend
+backend/node_modules/
+backend/dist/
+backend/coverage/
+backend/.env
+backend/.env.local
+backend/src/generated/
+backend/*.log
+
+# Local environment
+.env
+.env.local
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Tooling
+firebase-debug.log

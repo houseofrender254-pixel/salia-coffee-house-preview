@@ -1,0 +1,79 @@
+/* Account page — provider sign-in, the email-link form and the rewards summary.
+   Load after review-v7.css. The account page itself (.account-page) is styled
+   there; this file only adds what the Firebase sign-in introduces. */
+
+.account-page .account-providers {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.account-page .account-providers .button {
+  width: 100%;
+  gap: 12px;
+  background: transparent;
+  color: var(--brown);
+  border: 1px solid var(--line);
+}
+
+.account-page .account-providers .button:hover:not(:disabled) {
+  border-color: var(--brown);
+}
+
+.account-page .account-divider {
+  position: relative;
+  margin: 28px 0 18px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.account-page .account-divider::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--line);
+}
+
+.account-page .account-divider span {
+  position: relative;
+  display: inline-block;
+  padding: 0 12px;
+  background: #fffaf4;
+}
+
+/* The email-link and passwordless actions are <button> elements, so they need
+   the link styling reset back to something button-like. */
+.account-page button.text-link {
+  margin-top: 18px;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.account-page .loyalty-summary {
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffaf3;
+}
+
+.account-page .loyalty-summary .eyebrow {
+  margin: 0 0 6px;
+}
+
+.account-page .account-tabs + .account-providers {
+  margin-top: 0;
+}
+
+/* The method picker — link, code or password — sits directly under the
+   log in / create account tabs, so it does not need a second gap. */
+.account-page .account-tabs + .account-tabs {
+  margin-top: 0;
+}

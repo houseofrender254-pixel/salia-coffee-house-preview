@@ -1,0 +1,45 @@
+{
+  "name": "salia-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SALIA Coffee House API — Supabase Postgres via Prisma, Firebase Auth sign-in.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:verify": "tsx scripts/verify-tables.ts",
+    "db:smoke": "tsx scripts/smoke-test.ts",
+    "db:sql": "npx supabase db query --remote --file",
+    "db:studio": "prisma studio",
+    "db:diff": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@prisma/client": "6.19.3",
+    "dotenv": "^16.4.7",
+    "firebase-admin": "14.6.0",
+    "hono": "5.0.0",
+    "jose": "6.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "prisma": "6.19.3",
+    "tsx": "4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "5.1.2"
+  }
+}

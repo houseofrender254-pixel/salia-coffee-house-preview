@@ -1,0 +1,14 @@
+{
+  "name": "salia-coffee-house-preview",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SALIA Coffee House — static site, Firebase sign-in and the account client.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:site": "node scripts/dev.mjs --site-only",
+    "dev:api": "npm --prefix backend run dev",
+    "supabase:setup": "node scripts/supabase-setup.mjs",
+    "check": "node --check account.js && node --check auth-client.js && node --check account-sync.js && node --check enquiries.js && node --check export-green.js && node --check realtime-client.js && node --check site-config.js && node --check scripts/dev.mjs"
+  }
+}

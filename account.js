@@ -1,4 +1,476 @@
-var b=(t=>typeof require<"u"?require:typeof Proxy<"u"?new Proxy(t,{get:(e,r)=>(typeof require<"u"?require:e)[r]}):t)(function(t){if(typeof require<"u")return require.apply(this,arguments);throw Error('Dynamic require of "'+t+'" is not supported')});var oe=class extends Error{constructor(t){super(t.statusText),this.name="HTTPError",this.status=t.status}},Te=class extends oe{constructor(t,e){super(t),this.name="TextHTTPError",this.data=e}},Y=class extends oe{constructor(t,e){super(t),this.name="JSONHTTPError",this.json=e}},se=class ae{constructor(e,r){this.apiURL=e||"",this._sameOrigin=/^\/(?!\/)/.test(this.apiURL),this.defaultHeaders=r?.defaultHeaders||{}}headers(e={}){return{...this.defaultHeaders,"Content-Type":"application/json",...e}}static async parseJsonResponse(e){let r=await e.json();if(!e.ok)throw new Y(e,r);return r}async request(e,r={}){let n=this.headers(r.headers||{});r.body||delete n["Content-Type"];let o={...r,headers:n};this._sameOrigin&&(o.credentials=r.credentials||"same-origin");let s=await fetch(this.apiURL+e,o);if(s.headers.get("Content-Type")?.includes("json"))return ae.parseJsonResponse(s);let i=await s.text();if(!s.ok)throw new Te(s,i);return i}},Ee=class{constructor(t){this.user=t}listUsers(t){return this.user._request("/admin/users",{method:"GET",audience:t})}getUser(t){return this.user._request(`/admin/users/${t.id}`)}updateUser(t,e={}){return this.user._request(`/admin/users/${t.id}`,{method:"PUT",body:JSON.stringify(e)})}createUser(t,e,r={}){return r.email=t,r.password=e,this.user._request("/admin/users",{method:"POST",body:JSON.stringify(r)})}deleteUser(t){return this.user._request(`/admin/users/${t.id}`,{method:"DELETE"})}},xe=60*1e3,C="gotrue.user",q={},O=null,Re={api:1,token:1,audience:1,url:1},$e={api:1},A=()=>typeof window<"u",re=!1;function ne(){!re&&A()&&(re=!0,window.addEventListener("storage",t=>{t.key===C&&(O=null)}))}var z=class P{constructor(e,r,n){this.token=null,this.api=e,this.url=e.apiURL,this.audience=n,this._processTokenResponse(r),O=this,ne()}static removeSavedSession(){A()&&localStorage.removeItem(C)}static recoverSession(e){if(ne(),O)return O;let r=A()&&localStorage.getItem(C);if(r)try{let n=JSON.parse(r),{url:o,token:s,audience:a}=n;if(!o||!s)return null;let i=e||new se(o,{});return new P(i,s,a)._saveUserData(n,!0)}catch(n){return console.error(new Error(`Gotrue-js: Error recovering session: ${n}`)),null}return null}get admin(){return new Ee(this)}async update(e){let r=await this._request("/user",{method:"PUT",body:JSON.stringify(e)});return this._saveUserData(r)._refreshSavedSession()}jwt(e){let r=this.tokenDetails();if(r==null)return Promise.reject(new Error("Gotrue-js: failed getting jwt access token"));let{expires_at:n,refresh_token:o,access_token:s}=r;return e||n-xe<Date.now()?this._refreshToken(o):Promise.resolve(s)}logout(){return this._request("/logout",{method:"POST"}).then(this.clearSession.bind(this)).catch(this.clearSession.bind(this))}_refreshToken(e){let r=q[e];if(r)return r;let n=this.api.request("/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:`grant_type=refresh_token&refresh_token=${e}`}),o=new Promise((a,i)=>{setTimeout(()=>i(new Error("Token refresh timeout")),3e4)}),s=Promise.race([n,o]).then(a=>{if(delete q[e],this._processTokenResponse(a),this._refreshSavedSession(),!this.token)throw new Error("Gotrue-js: Token not set after refresh");return this.token.access_token}).catch(a=>{throw delete q[e],this.clearSession(),a});return q[e]=s,s}async _request(e,r={}){r.headers=r.headers||{};let n=r.audience||this.audience;n&&(r.headers["X-JWT-AUD"]=n);try{let o=await this.jwt();return await this.api.request(e,{headers:Object.assign(r.headers,{Authorization:`Bearer ${o}`}),...r})}catch(o){throw o instanceof Y&&o.json&&(o.json.msg?o.message=o.json.msg:o.json.error&&(o.message=`${o.json.error}: ${o.json.error_description}`)),o}}async getUserData(){let e=await this._request("/user");return this._saveUserData(e)._refreshSavedSession()}_saveUserData(e,r){for(let n in e)n in P.prototype||n in Re||(this[n]=e[n]);return r&&(this._fromStorage=!0),this}_processTokenResponse(e){this.token=e;try{let r=JSON.parse(Oe(e.access_token.split(".")[1]));this.token.expires_at=r.exp*1e3}catch(r){console.error(new Error(`Gotrue-js: Failed to parse tokenResponse claims: ${r}`))}}_refreshSavedSession(){return A()&&localStorage.getItem(C)&&this._saveSession(),this}get _details(){let e={};for(let r in this)r in P.prototype||r in $e||(e[r]=this[r]);return e}_saveSession(){return A()&&localStorage.setItem(C,JSON.stringify(this._details)),this}tokenDetails(){return this.token}clearSession(){P.removeSavedSession(),this.token=null,O=null}};function Ce(t){return typeof atob=="function"?atob(t):Buffer.from(t,"base64").toString("binary")}function Oe(t){let e=t.replace(/-/g,"+").replace(/_/g,"/");switch(e.length%4){case 0:break;case 2:e+="==";break;case 3:e+="=";break;default:throw new Error("Illegal base64url string!")}let r=Ce(e);try{let n=Uint8Array.from(r,o=>o.codePointAt(0)??0);return new TextDecoder().decode(n)}catch{return r}}var Ae=/^http:\/\//,Pe="/.netlify/identity",K=class{constructor({APIUrl:t=Pe,audience:e="",setCookie:r=!1,clientName:n="gotrue-js"}={}){Ae.test(t)&&console.warn(`Warning:
+/**
+ * The SALIA account page.
+ *
+ * Sign-in is handled by the API — a password, a sign-in link, or a code by
+ * email — and the resulting SALIA session lives in an httpOnly cookie, so
+ * this file never sees a token. Every call goes through the adapter in
+ * `auth-client.js`.
+ *
+ * The module keeps the contract the rest of the site relies on:
+ *   exports  accountPage, performAccountAction, profileForm, profileValues
+ *   markup   .account-page, #account-content, #account-status,
+ *            .account-tabs [data-auth] [data-method], #account-form,
+ *            #link-form, #code-form, #reset-form, #profile-form
+ *   events   listens for `salia:render`
+ */
+import * as auth from './auth-client.js';
+import {forget, reconcile} from './account-sync.js';
 
-DO NOT USE HTTP IN PRODUCTION FOR GOTRUE EVER!
-GoTrue REQUIRES HTTPS to work securely.`),e&&(this.audience=e),this.setCookie=r,this.api=new se(t,{defaultHeaders:{"X-Nf-Client":n}})}async _request(t,e={}){e.headers=e.headers||{};let r=e.audience||this.audience;r&&(e.headers["X-JWT-AUD"]=r);try{return await this.api.request(t,e)}catch(n){throw n instanceof Y&&n.json&&(n.json.msg?n.message=n.json.msg:n.json.error&&(n.message=`${n.json.error}: ${n.json.error_description}`)),n}}settings(){return this._request("/settings")}signup(t,e,r){return this._request("/signup",{method:"POST",body:JSON.stringify({email:t,password:e,data:r})})}login(t,e,r){return this._setRememberHeaders(r),this._request("/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:`grant_type=password&username=${encodeURIComponent(t)}&password=${encodeURIComponent(e)}`}).then(n=>(z.removeSavedSession(),this.createUser(n,r)))}loginExternalUrl(t){return`${this.api.apiURL}/authorize?provider=${t}`}confirm(t,e){return this._setRememberHeaders(e),this.verify("signup",t,e)}requestPasswordRecovery(t){return this._request("/recover",{method:"POST",body:JSON.stringify({email:t})})}recover(t,e){return this._setRememberHeaders(e),this.verify("recovery",t,e)}acceptInvite(t,e,r){return this._setRememberHeaders(r),this._request("/verify",{method:"POST",body:JSON.stringify({token:t,password:e,type:"signup"})}).then(n=>this.createUser(n,r))}acceptInviteExternalUrl(t,e){return`${this.api.apiURL}/authorize?provider=${t}&invite_token=${e}`}createUser(t,e=!1){return this._setRememberHeaders(e),new z(this.api,t,this.audience||"").getUserData().then(n=>(e&&n._saveSession(),n))}currentUser(){let t=z.recoverSession(this.api);return t&&this._setRememberHeaders(t._fromStorage),t}async validateCurrentSession(){let t=this.currentUser();if(!t)return null;try{return await t.getUserData()}catch{return t.clearSession(),null}}verify(t,e,r){return this._setRememberHeaders(r),this._request("/verify",{method:"POST",body:JSON.stringify({token:e,type:t})}).then(n=>this.createUser(n,r))}_setRememberHeaders(t){this.setCookie&&(this.api.defaultHeaders=this.api.defaultHeaders||{},this.api.defaultHeaders["X-Use-Cookie"]=t?"1":"session")}};typeof window<"u"&&(window.GoTrue=K);var ie=(t=>typeof b<"u"?b:typeof Proxy<"u"?new Proxy(t,{get:(e,r)=>(typeof b<"u"?b:e)[r]}):t)(function(t){if(typeof b<"u")return b.apply(this,arguments);throw Error('Dynamic require of "'+t+'" is not supported')}),je=["google","github","gitlab","bitbucket","facebook","email"],c=class V extends Error{constructor(e,r,n){super(e),this.name="AuthError",this.status=r,n&&"cause"in n&&(this.cause=n.cause)}static from(e){if(e instanceof V)return e;let r=e instanceof Error?e.message:String(e);return new V(r,void 0,{cause:e})}},Ie=class extends Error{constructor(t="Netlify Identity is not available."){super(t),this.name="MissingIdentityError"}},k="/.netlify/identity",D=null,S,ce=!1,m=()=>typeof window<"u"&&typeof window.location<"u",Le=()=>{if(S!==void 0)return S;if(m())S=`${window.location.origin}${k}`;else{let t=Q();t?.url?S=t.url:globalThis.Netlify?.context?.url?S=new URL(k,globalThis.Netlify.context.url).href:typeof process<"u"&&process.env?.URL&&(S=new URL(k,process.env.URL).href)}return S??null},X=()=>{if(D)return D;let t=Le();return t?(D=new K({APIUrl:t,setCookie:!1}),D):(ce||(console.warn("@netlify/identity: Could not determine the Identity endpoint URL. Make sure your site has Netlify Identity enabled, or run your app with `netlify dev`."),ce=!0),null)},v=()=>{let t=X();if(!t)throw new Ie;return t},Q=()=>{let t=globalThis.netlifyIdentityContext;if(t?.url)return{url:t.url,token:t.token};if(globalThis.Netlify?.context?.url)return{url:new URL(k,globalThis.Netlify.context.url).href};let e=typeof process<"u"?process.env?.URL:void 0;return e?{url:new URL(k,e).href}:null},g="nf_jwt",I="nf_refresh",M=t=>{if(typeof document>"u")return null;let e=new RegExp(`(?:^|; )${t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}=([^;]*)`).exec(document.cookie);if(!e)return null;try{return decodeURIComponent(e[1])}catch{return e[1]}},ue=(t,e,r)=>{t.set({name:g,value:e,httpOnly:!1,secure:!0,path:"/",sameSite:"Lax"}),r&&t.set({name:I,value:r,httpOnly:!1,secure:!0,path:"/",sameSite:"Lax"})},Ne=t=>{t.delete(g),t.delete(I)},R=(t,e)=>{typeof document>"u"||(document.cookie=`${g}=${encodeURIComponent(t)}; path=/; secure; samesite=lax`,e&&(document.cookie=`${I}=${encodeURIComponent(e)}; path=/; secure; samesite=lax`))},le=()=>{typeof document>"u"||(document.cookie=`${g}=; path=/; secure; samesite=lax; expires=Thu, 01 Jan 1970 00:00:00 GMT`,document.cookie=`${I}=; path=/; secure; samesite=lax; expires=Thu, 01 Jan 1970 00:00:00 GMT`)},qe=t=>{let e=globalThis.Netlify?.context?.cookies;return!e||typeof e.get!="function"?null:e.get(t)??null},x,De=()=>{if(x===null)return;if(x===void 0)try{if(typeof ie>"u"){x=null;return}x=ie("next/headers").headers}catch{x=null;return}let t=x;if(t)try{t()}catch(e){if(e instanceof Error&&("digest"in e||/bail\s*out.*prerende/i.test(e.message)))throw e}},He=5e3,j=async(t,e={},r=He)=>{let n=new AbortController,o=setTimeout(()=>{n.abort()},r);try{return await fetch(t,{...e,signal:n.signal})}catch(s){if(s instanceof Error&&s.name==="AbortError"){let a=new URL(t).pathname;throw new c(`Identity request to ${a} timed out after ${String(r)}ms`)}throw s}finally{clearTimeout(o)}},f={LOGIN:"login",LOGOUT:"logout",TOKEN_REFRESH:"token_refresh",USER_UPDATED:"user_updated",RECOVERY:"recovery"};var Me=new Set,h=(t,e)=>{for(let r of Me)try{r(t,e)}catch{}};var Ge=60,H=null,w=()=>{if(!m())return;W();let e=X()?.currentUser();if(!e)return;let r=e.tokenDetails();if(!r?.expires_at)return;let n=Math.floor(Date.now()/1e3),o=typeof r.expires_at=="number"&&r.expires_at>1e12?Math.floor(r.expires_at/1e3):r.expires_at,s=Math.max(0,o-n-Ge)*1e3;H=setTimeout(()=>{(async()=>{try{let a=await e.jwt(!0),i=e.tokenDetails();R(a,i?.refresh_token),h(f.TOKEN_REFRESH,l(e)),w()}catch{W()}})()},s)},W=()=>{H!==null&&(clearTimeout(H),H=null)};var Z=()=>{let t=globalThis.Netlify?.context?.cookies;if(!t)throw new c("Server-side auth requires Netlify Functions runtime");return t},ee=()=>{let t=Q();if(!t?.url)throw new c("Could not determine the Identity endpoint URL on the server");return t.url},$=!0,de=async(t,e)=>{if(!m()){let n=ee(),o=Z(),s=new URLSearchParams({grant_type:"password",username:t,password:e}),a;try{a=await j(`${n}/token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:s.toString()})}catch(_){throw c.from(_)}if(!a.ok){let _=await a.json().catch(()=>({}));throw new c(_.msg??_.error_description??`Login failed (${String(a.status)})`,a.status)}let i=await a.json(),y=i.access_token,d;try{d=await j(`${n}/user`,{headers:{Authorization:`Bearer ${y}`}})}catch(_){throw c.from(_)}if(!d.ok){let _=await d.json().catch(()=>({}));throw new c(_.msg??`Failed to fetch user data (${String(d.status)})`,d.status)}let be=await d.json(),Se=l(be);return ue(o,y,i.refresh_token),Se}let r=v();try{let n=await r.login(t,e,$),o=await n.jwt();R(o,n.tokenDetails()?.refresh_token);let s=l(n);return w(),h(f.LOGIN,s),s}catch(n){throw c.from(n)}},fe=async(t,e,r)=>{if(!m()){let o=ee(),s=Z(),a;try{a=await j(`${o}/signup`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:t,password:e,data:r})})}catch(d){throw c.from(d)}if(!a.ok){let d=await a.json().catch(()=>({}));throw new c(d.msg??`Signup failed (${String(a.status)})`,a.status)}let i=await a.json(),y=l(i);if(i.confirmed_at){let d=i.access_token;d&&ue(s,d,i.refresh_token)}return y}let n=v();try{let o=await n.signup(t,e,r),s=l(o);if(o.confirmed_at){let a=await o.jwt?.();if(a){let i=o.tokenDetails?.()?.refresh_token;R(a,i)}w(),h(f.LOGIN,s)}return s}catch(o){throw c.from(o)}},he=async()=>{if(!m()){let e=ee(),r=Z(),n=r.get(g);if(n)try{await j(`${e}/logout`,{method:"POST",headers:{Authorization:`Bearer ${n}`}})}catch{}Ne(r);return}let t=v();try{let e=t.currentUser();e&&await e.logout(),le(),W(),h(f.LOGOUT,null)}catch(e){throw c.from(e)}};var pe=async()=>{if(!m())return null;let t=window.location.hash.substring(1);if(!t)return null;let e=v(),r=new URLSearchParams(t);try{let n=r.get("access_token");if(n)return await Je(e,r,n);let o=r.get("confirmation_token");if(o)return await Fe(e,o);let s=r.get("recovery_token");if(s)return await Be(e,s);let a=r.get("invite_token");if(a)return ze(a);let i=r.get("email_change_token");return i?await Ye(e,i):null}catch(n){throw n instanceof c?n:c.from(n)}},Je=async(t,e,r)=>{let n=e.get("refresh_token")??"",o=parseInt(e.get("expires_in")??"",10),s=parseInt(e.get("expires_at")??"",10),a=await t.createUser({access_token:r,token_type:e.get("token_type")??"bearer",expires_in:isFinite(o)?o:3600,expires_at:isFinite(s)?s:Math.floor(Date.now()/1e3)+3600,refresh_token:n},$);R(r,n||void 0);let i=l(a);return w(),L(),h(f.LOGIN,i),{type:"oauth",user:i}},Fe=async(t,e)=>{let r=await t.confirm(e,$),n=await r.jwt();R(n,r.tokenDetails()?.refresh_token);let o=l(r);return w(),L(),h(f.LOGIN,o),{type:"confirmation",user:o}},Be=async(t,e)=>{let r=await t.recover(e,$),n=await r.jwt();R(n,r.tokenDetails()?.refresh_token);let o=l(r);return w(),L(),h(f.RECOVERY,o),{type:"recovery",user:o}},ze=t=>(L(),{type:"invite",user:null,token:t}),Ye=async(t,e)=>{let r=t.currentUser();if(!r)throw new c("Email change verification requires an active browser session");let n=await r.jwt(),o=`${window.location.origin}${k}`,s=await fetch(`${o}/user`,{method:"PUT",headers:{"Content-Type":"application/json",Authorization:`Bearer ${n}`},body:JSON.stringify({email_change_token:e})});if(!s.ok){let y=await s.json().catch(()=>({}));throw new c(y.msg??`Email change verification failed (${String(s.status)})`,s.status)}let a=await s.json(),i=l(a);return L(),h(f.USER_UPDATED,i),{type:"email_change",user:i}},L=()=>{history.replaceState(null,"",window.location.pathname.replace(/^\/salia-coffee-house-preview(?=\/|$)/,'')+window.location.search)},ye=async()=>{if(!m())return null;let t=v(),e=t.currentUser();if(e)return w(),l(e);let r=M(g);if(!r)return null;let n=M(I)??"",s=me(r)?.exp??Math.floor(Date.now()/1e3)+3600,a=Math.max(0,s-Math.floor(Date.now()/1e3)),i;try{i=await t.createUser({access_token:r,token_type:"bearer",expires_in:a,expires_at:s,refresh_token:n},$)}catch{return le(),null}let y=l(i);return w(),h(f.LOGIN,y),y},we=t=>typeof t=="string"&&je.includes(t)?t:void 0,U=t=>typeof t=="string"&&t!==""?t:void 0,ge=t=>{let e=t.roles;if(Array.isArray(e)&&e.every(r=>typeof r=="string"))return e},l=t=>{let e=t.user_metadata??{},r=t.app_metadata??{},n=e.full_name??e.name,o=e.avatar_url;return{id:t.id,email:t.email,confirmedAt:U(t.confirmed_at),createdAt:t.created_at,updatedAt:t.updated_at,role:U(t.role),provider:we(r.provider),name:typeof n=="string"?n:void 0,pictureUrl:typeof o=="string"?o:void 0,roles:ge(r),invitedAt:U(t.invited_at),confirmationSentAt:U(t.confirmation_sent_at),recoverySentAt:U(t.recovery_sent_at),pendingEmail:U(t.new_email),emailChangeSentAt:U(t.email_change_sent_at),lastSignInAt:U(t.last_sign_in_at),userMetadata:e,appMetadata:r}},Ke=t=>{let e=t.app_metadata??{},r=t.user_metadata??{},n=r.full_name??r.name,o=r.avatar_url;return{id:t.sub??"",email:t.email,provider:we(e.provider),name:typeof n=="string"?n:void 0,pictureUrl:typeof o=="string"?o:void 0,roles:ge(e),userMetadata:r,appMetadata:e}},me=t=>{try{let e=t.split(".");if(e.length!==3)return null;let r=atob(e[1].replace(/-/g,"+").replace(/_/g,"/"));return JSON.parse(r)}catch{return null}},Ve=async(t,e)=>{try{let r=await j(`${t}/user`,{headers:{Authorization:`Bearer ${e}`}});if(!r.ok)return null;let n=await r.json();return l(n)}catch{return null}},We=()=>{let t=Q();if(t?.url)return t.url;if(globalThis.Netlify?.context?.url)return new URL(k,globalThis.Netlify.context.url).href;let e=typeof process<"u"?process.env?.URL:void 0;return e?new URL(k,e).href:null},G=async()=>{if(m()){let o=X()?.currentUser()??null;if(o){if(!M(g)){try{o.clearSession()}catch{}return null}return w(),l(o)}let s=M(g);return!s||!me(s)?null:await ye()??null}De();let t=globalThis.netlifyIdentityContext,e=t?.token??qe(g);if(e){let n=We();if(n){let o=await Ve(n,e);if(o)return o}}let r=t?.user??null;return r?Ke(r):null};var ve=async()=>{let t=v();try{let e=await t.settings(),r=e.external??{};return{autoconfirm:e.autoconfirm,disableSignup:e.disable_signup,providers:{google:r.google??!1,github:r.github??!1,gitlab:r.gitlab??!1,bitbucket:r.bitbucket??!1,facebook:r.facebook??!1,email:r.email??!1}}}catch(e){throw new c(e instanceof Error?e.message:"Failed to fetch identity settings",502,{cause:e})}};var Xe=async()=>{let t=v(),e=t.currentUser();if(!e&&m()){try{await ye()}catch{}e=t.currentUser()}if(!e)throw new c("No user is currently logged in");return e},_e=async t=>{let e=v();try{await e.requestPasswordRecovery(t)}catch(r){throw c.from(r)}};var Ue=async(t,e)=>{let r=v();try{let n=await r.acceptInvite(t,e,$),o=l(n);return w(),h(f.LOGIN,o),o}catch(n){throw c.from(n)}};var ke=async t=>{let e=await Xe();try{let r=await e.update(t),n=l(r);return h(f.USER_UPDATED,n),n}catch(r){throw c.from(r)}};var E=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),u="login",p=null,B=null,N="",J=!1;function pt(){return`<section class="account-page container"><p class="eyebrow">YOUR SALIA ACCOUNT</p><h1>${u==="reset"?"Set a new password.":p?"Welcome back.":"Log in to your account."}</h1><div id="account-content"></div><p id="account-status" class="form-status" role="status" aria-live="polite">${E(N)}</p></section>`}function F(){let t=document.querySelector(".account-page h1");t&&(t.textContent=u==="reset"?"Set a new password.":p?"Your account.":u==="signup"?"Create your account.":u==="forgot"?"Reset your password.":"Log in to your account.");let e=document.querySelector("#account-content");if(!e)return;if(p&&u!=="reset"){e.innerHTML=`<p class="lead">${E(p.name||p.email)}</p><p>${E(p.email)}</p><p>Your account is active. Online ordering and order history are not available yet.</p>${Ze(p)}<p><a class="text-link" href="/salia-coffee-house-preview/collections/all">Explore the coffees \u2197</a></p><button type="button" class="button" data-auth="logout">Log out</button>`;return}let r=u==="reset",n=u==="forgot",o=u==="signup";e.innerHTML=`${r?"":`<div class="account-tabs" aria-label="Account options"><button type="button" data-auth="login" aria-pressed="${u==="login"}">Log in</button><button type="button" data-auth="signup" aria-pressed="${o}">Create account</button></div>`}<p class="small"><a href="/salia-coffee-house-preview/pages/privacy">Privacy policy</a></p><form id="account-form">${o?'<label>Full name<input name="full_name" autocomplete="name" maxlength="160" required></label>':""}${r?"":'<label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>'}${n?"":`<label>${r?"New password":"Password"}<input type="password" name="password" autocomplete="${o||r?"new-password":"current-password"}" ${o||r?'minlength="12"':""} maxlength="128" required></label>${o||r?'<p class="small">Use at least 12 characters.</p>':""}`}<button class="button" type="submit">${r?"Save password":n?"Send reset link":o?"Create account":"Log in"}</button></form>${u==="login"?'<button class="text-link" type="button" data-auth="forgot">Forgot your password?</button>':""}`}function Qe(t){let e={};for(let[r,n]of Object.entries({full_name:160,company:160,country:100,phone:50})){let o=String(t[r]??"").trim();if(o.length>n||r==="full_name"&&!o)throw Error("Enter valid profile details.");e[r]=o}return e}function Ze(t){let e=t.userMetadata||{};return`<form id="profile-form"><h2>Your details</h2><label>Full name<input name="full_name" autocomplete="name" maxlength="160" value="${E(e.full_name||t.name||"")}" required></label><label>Company<input name="company" autocomplete="organization" maxlength="160" value="${E(e.company||"")}"></label><label>Country<input name="country" autocomplete="country-name" maxlength="100" value="${E(e.country||"")}"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="50" value="${E(e.phone||"")}"></label><button class="button" type="submit">Save profile</button><p class="small">These details belong to your account. No partner sharing is enabled. <a href="/salia-coffee-house-preview/pages/privacy">Privacy policy</a></p></form>`}function T(t){N=t;let e=document.querySelector("#account-status");e&&(e.textContent=t)}async function et(){try{return await ve()}catch{throw Error("Account service is temporarily unavailable. Please try again later.")}}async function te(){document.querySelector("#account-content")&&(p=await G(),F(),T(N))}async function tt(t,e,r){if(t==="signup")return await r.signup(e.email,e.password,{full_name:e.full_name}),"Check your email to confirm your account before logging in.";if(t==="login")return await r.login(e.email,e.password),"You are logged in.";if(t==="forgot")return await r.requestPasswordRecovery(e.email),"If this email has an account, a password reset link will arrive shortly.";if(t==="profile"){if(!await r.getUser())throw Error("Please log in before updating your profile.");return await r.updateUser({data:Qe(e)}),"Your profile has been saved."}if(t==="reset")return B?await r.acceptInvite(B,e.password):await r.updateUser({password:e.password}),"Your password has been saved."}typeof document<"u"&&(document.addEventListener("salia:render",te),document.addEventListener("click",async t=>{let e=t.target.closest("[data-auth]")?.dataset.auth;if(!(!e||J)){if(e==="logout"){try{await he(),p=null,u="login",F(),T("You are logged out.")}catch{T("Could not complete logout. Please try again.")}return}u=e,T(""),F()}}),document.addEventListener("submit",async t=>{if(!["account-form","profile-form"].includes(t.target.id))return;t.preventDefault();let e=t.target;if(J||!e.reportValidity())return;J=!0;let r=e.querySelector('[type="submit"]');r.disabled=!0,T("Please wait\u2026");try{let n=await et();if(u==="signup"&&n.disableSignup)throw Error("Registration is not open yet. Please contact SALIA.");let o=Object.fromEntries(new FormData(e)),s=await tt(e.id==="profile-form"?"profile":u,o,{signup:fe,login:de,requestPasswordRecovery:_e,updateUser:ke,acceptInvite:Ue,getUser:G});e.reset(),p=await G(),u==="reset"&&(u="login",B=null),F(),T(s)}catch(n){T(n.message?.includes("Account service")||n.message?.includes("Registration is not")?n.message:e.id==="profile-form"?"Unable to save your details. Please try again.":u==="login"?"Unable to log in. Check your email and password, and confirm your email first.":u==="signup"?"Unable to create this account. Try logging in or resetting your password if you already registered.":"The request could not be completed. Please try again.")}finally{J=!1,r.disabled=!1}}),/(?:confirmation_token|recovery_token|invite_token|access_token|error_description)=/.test(location.hash)&&pe().then(t=>{t&&(p=t.user,u=t.type==="recovery"||t.type==="invite"?"reset":"login",B=t.token||null,N=t.type==="recovery"?"Choose a new password.":"Email verified. Welcome to SALIA.",history.replaceState({},"","/account"),window.dispatchEvent(new PopStateEvent("popstate")),te())}).catch(()=>{N="This account link is invalid or has expired. Request a new link.",history.replaceState({},"","/account"),window.dispatchEvent(new PopStateEvent("popstate")),te()}));export{pt as accountPage,tt as performAccountAction,Ze as profileForm,Qe as profileValues};
+const state = {
+  mode: 'login',
+  /** How the customer signs in: a link, a code, or a password. */
+  method: 'link',
+  /** The page is asking for a password reset, rather than a sign-in. */
+  reset: false,
+  /** The reset token from the address bar, when the page was opened from one. */
+  resetToken: '',
+  user: null,
+  profile: null,
+  loyalty: null,
+  status: '',
+  busy: false,
+  /** The sign-in methods the server accepts. Nothing is offered until it says. */
+  providers: {google: false, apple: false, password: false, emailLink: false, code: false},
+};
+
+/** The site's root, so links work under the preview prefix and in production. */
+function siteRoot() {
+  if (typeof location === 'undefined') return '';
+  const marker = '/salia-coffee-house-preview';
+  return location.pathname.indexOf(marker) === 0 ? marker : '';
+}
+
+function link(path) {
+  return `${siteRoot()}${path}`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => {
+    return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character];
+  });
+}
+
+// ── exported contract ──────────────────────────────────────────────────────
+
+/** The account page shell. The content is filled in once we know the session. */
+export function accountPage() {
+  return `<section class="account-page container">
+    <p class="eyebrow">YOUR SALIA ACCOUNT</p>
+    <h1>Log in to your account.</h1>
+    <div id="account-content"></div>
+    <p id="account-status" class="form-status" role="status" aria-live="polite">${escapeHtml(state.status)}</p>
+  </section>`;
+}
+
+/**
+ * Validate the profile fields.
+ *
+ * The limits match the server's schema; the server remains the authority.
+ */
+export function profileValues(values) {
+  const profile = {};
+  for (const [field, limit] of Object.entries({full_name: 160, company: 160, country: 100, phone: 50})) {
+    const value = String(values[field] ?? '').trim();
+    if (value.length > limit || (field === 'full_name' && !value)) {
+      throw new Error('Enter valid profile details.');
+    }
+    profile[field] = value;
+  }
+  return profile;
+}
+
+/** The signed-in view of the profile form. */
+export function profileForm(user) {
+  const details = user?.userMetadata || {};
+  const name = user?.full_name || user?.display_name || details.full_name || user?.name || '';
+  return `<form id="profile-form">
+    <h2>Your details</h2>
+    <label>Full name<input name="full_name" autocomplete="name" maxlength="160" value="${escapeHtml(name)}" required></label>
+    <label>Company<input name="company" autocomplete="organization" maxlength="160" value="${escapeHtml(user?.company || details.company || '')}"></label>
+    <label>Country<input name="country" autocomplete="country-name" maxlength="100" value="${escapeHtml(user?.country || details.country || '')}"></label>
+    <label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="50" value="${escapeHtml(user?.phone || details.phone || '')}"></label>
+    <button class="button" type="submit">Save profile</button>
+    <p class="small">These details belong to your account. No partner sharing is enabled. <a href="${link('/pages/privacy')}">Privacy policy</a></p>
+  </form>`;
+}
+
+/**
+ * Run an account action.
+ *
+ * The third argument is the adapter, so this stays testable with a fake.
+ */
+export async function performAccountAction(action, values, api = auth) {
+  switch (action) {
+    case 'signup':
+      await api.signInWithPassword(values.email, values.password, {create: true});
+      return 'Your account is ready.';
+    case 'login':
+      await api.signInWithPassword(values.email, values.password);
+      return 'You are logged in.';
+    case 'link':
+      await api.sendEmailLink(values.email);
+      return 'Check your email for a sign-in link.';
+    case 'code':
+      await api.requestSignInCode(values.email);
+      return 'Check your email for your sign-in code.';
+    case 'code-redeem':
+      await api.redeemSignInCode(values.email, values.code);
+      return 'You are logged in.';
+    case 'reset-request':
+      await api.requestPasswordReset(values.email);
+      return 'If that address has an account, a reset link is on its way.';
+    case 'reset':
+      await api.resetPassword(values.token, values.password);
+      return 'Your password has been changed.';
+    case 'profile':
+      await api.updateProfile(values);
+      return 'Your profile has been saved.';
+    case 'logout':
+      await api.signOut();
+      return 'You are logged out.';
+    default:
+      throw new Error('Unsupported account action.');
+  }
+}
+
+// ── rendering ──────────────────────────────────────────────────────────────
+
+function heading() {
+  if (state.user) return 'Your account.';
+  if (state.resetToken) return 'Choose a new password.';
+  if (state.reset) return 'Reset your password.';
+  if (state.mode === 'signup') return 'Create your account.';
+  return 'Log in to your account.';
+}
+
+/**
+ * The way in: a link, a code, or a password.
+ *
+ * Only the methods the server offers are shown, so there is never a button
+ * that cannot work.
+ */
+function methodPicker(chosen, {isSignup = false} = {}) {
+  const {password, emailLink, code} = state.providers;
+  const options = [];
+
+  if (emailLink) {
+    options.push({id: 'link', label: 'Email me a link'});
+  }
+  // A code is only useful for an account that already exists.
+  if (code && !isSignup) {
+    options.push({id: 'code', label: 'Email me a code'});
+  }
+  if (password) {
+    options.push({id: 'password', label: 'Use a password'});
+  }
+
+  if (options.length < 2) return '';
+
+  return `<div class="account-tabs" role="group" aria-label="How would you like to sign in?">
+    ${options
+      .map(
+        option =>
+          `<button type="button" data-method="${option.id}" aria-pressed="${option.id === chosen}">${option.label}</button>`,
+      )
+      .join('\n    ')}
+  </div>`;
+}
+
+/** The form for the chosen method. */
+function methodForm(method) {
+  const isSignup = state.mode === 'signup';
+  const {password, emailLink, code} = state.providers;
+
+  if (method === 'link' && emailLink) {
+    return `<form id="link-form">
+      <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+      <button class="button" type="submit">Email me a sign-in link</button>
+      <p class="small">We will email you a link that signs you in. It works once.</p>
+    </form>`;
+  }
+
+  if (method === 'code' && code) {
+    return `<form id="code-form">
+      <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+      <button class="button" type="submit">Email me a sign-in code</button>
+      <p class="small">We will email you a six-digit code to type here instead of your password.</p>
+    </form>`;
+  }
+
+  if (password) {
+    return `<form id="account-form">
+      ${isSignup ? '<label>Full name<input name="full_name" autocomplete="name" maxlength="160" required></label>' : ''}
+      <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+      <label>Password<input type="password" name="password" autocomplete="${isSignup ? 'new-password' : 'current-password'}" minlength="12" maxlength="128" required></label>
+      ${isSignup ? '<p class="small">Use at least 12 characters.</p>' : ''}
+      <button class="button" type="submit">${isSignup ? 'Create account' : 'Log in'}</button>
+    </form>`;
+  }
+
+  return '';
+}
+
+function signedOutMarkup() {
+  const isSignup = state.mode === 'signup';
+  const {password, emailLink, code} = state.providers;
+
+  const anyMethod = password || emailLink || code;
+  if (!anyMethod) {
+    return `<p>Account sign-in is not available yet. Please contact SALIA.</p>`;
+  }
+
+  // The page was opened from a reset link: all it can do is set a password.
+  if (state.resetToken) {
+    return `<form id="reset-form">
+      <input type="hidden" name="token" value="${escapeHtml(state.resetToken)}">
+      <label>New password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <p class="small">Use at least 12 characters.</p>
+      <button class="button" type="submit">Choose this password</button>
+    </form>
+    <p class="small"><a href="${link('/pages/privacy')}">Privacy policy</a></p>`;
+  }
+
+  // The customer asked to reset their password.
+  if (state.reset) {
+    return `<form id="reset-request-form">
+      <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+      <button class="button" type="submit">Email me a reset link</button>
+      <p class="small">We will email you a link that lets you choose a new password.</p>
+    </form>
+    <p class="small"><button class="text-link" type="button" data-auth="login">Back to signing in</button></p>
+    <p class="small"><a href="${link('/pages/privacy')}">Privacy policy</a></p>`;
+  }
+
+  // A code needs an account, so it is not offered when creating one.
+  const wanted = state.method === 'code' && isSignup ? 'link' : state.method;
+  const method = password || emailLink || code ? wanted : 'link';
+
+  return `<div class="account-tabs" aria-label="Account options">
+      <button type="button" data-auth="login" aria-pressed="${!isSignup}">Log in</button>
+      <button type="button" data-auth="signup" aria-pressed="${isSignup}">Create account</button>
+    </div>
+    ${methodPicker(method, {isSignup})}
+    ${methodForm(method)}
+    ${password && !isSignup ? '<p class="small"><button class="text-link" type="button" data-auth="reset">Forgotten your password?</button></p>' : ''}
+    <p class="small"><a href="${link('/pages/privacy')}">Privacy policy</a></p>`;
+}
+
+function loyaltyMarkup() {
+  if (!state.loyalty) return '';
+  const tier = state.loyalty.tier;
+  return `<div class="loyalty-summary">
+    <p class="eyebrow">SALIA REWARDS</p>
+    <p>${escapeHtml(tier?.name || 'SALIA Member')} · ${state.loyalty.points_balance || 0} points</p>
+  </div>`;
+}
+
+function signedInMarkup() {
+  const user = state.user;
+  return `<p class="lead">${escapeHtml(user?.full_name || user?.display_name || user?.email || 'Welcome back.')}</p>
+    <p>${escapeHtml(user?.email || '')}</p>
+    <p>Your account is active. Online ordering and order history are not available yet.</p>
+    ${loyaltyMarkup()}
+    ${profileForm(user)}
+    <p><a class="text-link" href="${link('/collections/all')}">Explore the coffees ↗</a></p>
+    <button type="button" class="button" data-auth="logout">Log out</button>`;
+}
+
+function fill() {
+  const title = document.querySelector('.account-page h1');
+  if (title) title.textContent = heading();
+
+  const content = document.querySelector('#account-content');
+  if (!content) return;
+
+  content.innerHTML = state.user ? signedInMarkup() : signedOutMarkup();
+  setStatus(state.status);
+}
+
+function setStatus(message) {
+  state.status = message || '';
+  const element = document.querySelector('#account-status');
+  if (element) element.textContent = state.status;
+}
+
+/** Load the current session and redraw. */
+async function render() {
+  if (!document.querySelector('#account-content')) return;
+  try {
+    const session = await auth.getSession();
+    state.user = session?.user || null;
+    state.profile = session?.profile || null;
+    state.loyalty = session?.loyalty || null;
+  } catch {
+    state.user = null;
+  }
+  if (!state.user) {
+    // The page only offers what the server accepts.
+    state.providers = await auth.getProviders();
+  }
+  fill();
+}
+
+/**
+ * Finish what the customer came here to do.
+ *
+ * Two things can arrive in the address bar: a sign-in link, which signs them
+ * in, and a reset link, which opens the form for choosing a new password.
+ */
+async function completePendingSignIn() {
+  if (!document.querySelector('#account-content')) return;
+
+  const resetToken = auth.resetToken();
+  if (resetToken) {
+    state.resetToken = resetToken;
+    state.reset = false;
+    fill();
+    return;
+  }
+
+  try {
+    const fromLink = await auth.completeEmailLink();
+    if (fromLink) {
+      setStatus('Welcome to SALIA.');
+      await render();
+    }
+  } catch (error) {
+    setStatus(error?.message || 'That sign-in link is invalid or has expired. Please request a new one.');
+  }
+}
+
+// ── events ─────────────────────────────────────────────────────────────────
+
+function setBusy(busy) {
+  state.busy = busy;
+  const button = document.querySelector('#account-content button[type="submit"]');
+  if (button) button.disabled = busy;
+}
+
+async function run(action, values) {
+  if (state.busy) return;
+  setBusy(true);
+  setStatus('Please wait…');
+  try {
+    const message = await performAccountAction(action, values, auth);
+    if (action === 'logout') {
+      // The remembered session is no longer true.
+      forget();
+      state.user = null;
+      state.mode = 'login';
+      fill();
+      setStatus(message);
+      return;
+    }
+    // The session may have just changed — ask again, and let the account
+    // hand over whatever it holds.
+    forget();
+    await reconcile();
+    await render();
+    setStatus(message);
+  } catch (error) {
+    if (error?.code === 'popup_closed') {
+      setStatus('');
+      return;
+    }
+    setStatus(error?.message || 'The request could not be completed. Please try again.');
+  } finally {
+    setBusy(false);
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('salia:render', () => {
+    render();
+    completePendingSignIn();
+  });
+
+  document.addEventListener('click', async event => {
+    const trigger = event.target.closest('[data-auth], [data-method]');
+    if (!trigger || state.busy) return;
+
+    const method = trigger.dataset.method;
+    if (method) {
+      state.method = method;
+      setStatus('');
+      fill();
+      return;
+    }
+
+    const action = trigger.dataset.auth;
+    if (!action) return;
+
+    if (action === 'logout') {
+      await run('logout', {});
+      return;
+    }
+    if (action === 'reset') {
+      state.reset = true;
+      setStatus('');
+      fill();
+      return;
+    }
+    if (action === 'login' || action === 'signup') {
+      state.mode = action;
+      state.reset = false;
+      setStatus('');
+      fill();
+    }
+  });
+
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!['account-form', 'profile-form', 'link-form', 'code-form', 'reset-form', 'reset-request-form'].includes(form.id)) {
+      return;
+    }
+    event.preventDefault();
+    if (state.busy || !form.reportValidity()) return;
+
+    const values = Object.fromEntries(new FormData(form));
+
+    if (form.id === 'profile-form') {
+      let profile;
+      try {
+        profile = profileValues(values);
+      } catch (error) {
+        setStatus(error.message);
+        return;
+      }
+      await run('profile', profile);
+      return;
+    }
+
+    if (form.id === 'link-form') {
+      await run('link', values);
+      return;
+    }
+
+    if (form.id === 'code-form') {
+      await run('code', values);
+      return;
+    }
+
+    if (form.id === 'reset-request-form') {
+      await run('reset-request', values);
+      return;
+    }
+
+    if (form.id === 'reset-form') {
+      await run('reset', values);
+      return;
+    }
+
+    if (state.mode === 'signup') {
+      let profile;
+      try {
+        profile = profileValues(values);
+      } catch (error) {
+        setStatus(error.message);
+        return;
+      }
+      await run('signup', {...values, ...profile});
+      return;
+    }
+
+    await run('login', values);
+  });
+}

@@ -199,7 +199,7 @@ function methodForm(method) {
     return `<form id="code-form">
       <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
       <button class="button" type="submit">Email me a sign-in code</button>
-      <p class="small">We will email you a six-digit code to type here instead of your password.</p>
+      <p class="small">We will email you a six-digit code to type here instead of your password. Codes are only sent to an address that already has an account — use the link the first time.</p>
     </form>`;
   }
 

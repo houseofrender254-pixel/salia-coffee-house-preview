@@ -286,6 +286,10 @@ export function createPrismaStore(databaseUrl: string): Store {
           displayName: input.displayName,
           avatarUrl: input.avatarUrl,
           firebaseUid: input.firebaseUid,
+          // The role has to be written here: an account created without it
+          // falls back to the database default, which would make the first
+          // sign-in of the admin address a customer sign-in.
+          role: input.role,
         },
       });
       return toUser(row);
